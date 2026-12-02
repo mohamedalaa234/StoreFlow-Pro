@@ -1,1 +1,50 @@
-(function(){const n=window.storeflowNative;function Builder(table){this.q={table,action:'select',filters:[],orders:[],columns:'*'};this.then=(ok,bad)=>n.query(this.q).then(ok,bad)}for(const m of ['select','insert','upsert','update','delete'])Builder.prototype[m]=function(a){this.q.action=m;if(m==='select')this.q.columns=a||'*';else this.q.payload=a;return this};for(const m of ['eq','gte','lte','neq','in'])Builder.prototype[m]=function(k,v){this.q.filters.push([m,k,v]);return this};Builder.prototype.order=function(column,opt={}){this.q.orders.push({column,ascending:opt.ascending!==false});return this};Builder.prototype.limit=function(v){this.q.limit=v;return this};Builder.prototype.single=function(){this.q.single=true;return n.query(this.q)};Builder.prototype.maybeSingle=function(){this.q.maybe=true;return n.query(this.q)};window.supabase={createClient:()=>({from:t=>new Builder(t),rpc:(name,args)=>n.rpc({name,args}),auth:{signInWithPassword:x=>n.login(x),signOut:()=>n.logout(),getSession:()=>n.session()},functions:{invoke:(name,{body})=>n.createUser(body)}})};})();
+/* Supabase-compatible local adapter for the StoreFlow Pro desktop build. */
+(function () {
+  const native = window.storeflowNative;
+  class QueryBuilder {
+    constructor(table) {
+      this.query = { table, action: 'select', filters: [], orders: [], columns: '*', single: false, maybe: false, head: false, count: false };
+      this._promise = null;
+    }
+    select(columns = '*', options = {}) {
+      this.query.columns = columns || '*';
+      this.query.head = options.head === true;
+      this.query.count = options.count || false;
+      this.query.returning = true;
+      return this;
+    }
+    insert(payload) { this.query.action = 'insert'; this.query.payload = payload; return this; }
+    upsert(payload, options = {}) { this.query.action = 'upsert'; this.query.payload = payload; this.query.onConflict = options.onConflict || 'id'; return this; }
+    update(payload) { this.query.action = 'update'; this.query.payload = payload; return this; }
+    delete() { this.query.action = 'delete'; return this; }
+    eq(column, value) { this.query.filters.push(['eq', column, value]); return this; }
+    neq(column, value) { this.query.filters.push(['neq', column, value]); return this; }
+    gte(column, value) { this.query.filters.push(['gte', column, value]); return this; }
+    lte(column, value) { this.query.filters.push(['lte', column, value]); return this; }
+    in(column, values) { this.query.filters.push(['in', column, values]); return this; }
+    order(column, options = {}) { this.query.orders.push({ column, ascending: options.ascending !== false }); return this; }
+    limit(value) { this.query.limit = value; return this; }
+    single() { this.query.single = true; return native.query(this.query); }
+    maybeSingle() { this.query.maybe = true; return native.query(this.query); }
+    then(resolve, reject) {
+      if (!this._promise) this._promise = native.query(this.query);
+      return this._promise.then(resolve, reject);
+    }
+    catch(reject) { return this.then(undefined, reject); }
+    finally(callback) { return this.then(value => Promise.resolve(callback()).then(() => value), error => Promise.resolve(callback()).then(() => { throw error; })); }
+  }
+  window.supabase = {
+    createClient: function () {
+      return {
+        from: table => new QueryBuilder(table),
+        rpc: (name, args) => native.rpc({ name, args }),
+        auth: {
+          signInWithPassword: credentials => native.login(credentials),
+          signOut: () => native.logout(),
+          getSession: () => native.session()
+        },
+        functions: { invoke: (name, options) => native.createUser(options && options.body || {}) }
+      };
+    }
+  };
+})();
