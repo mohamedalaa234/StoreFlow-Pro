@@ -1,0 +1,2 @@
+const {contextBridge,ipcRenderer}=require('electron');
+contextBridge.exposeInMainWorld('storeflowNative',{query:q=>ipcRenderer.invoke('db:query',q),rpc:x=>ipcRenderer.invoke('db:rpc',x),login:x=>ipcRenderer.invoke('auth:login',x),session:()=>ipcRenderer.invoke('auth:session'),logout:()=>ipcRenderer.invoke('auth:logout'),createUser:x=>ipcRenderer.invoke('auth:create',x),backup:()=>ipcRenderer.invoke('app:backup'),restore:()=>ipcRenderer.invoke('app:restore')});
